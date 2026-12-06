@@ -5,7 +5,8 @@ from pathlib import Path
 
 here = Path(__file__).resolve().parent
 failed = 0
-for name in ("test_settings.py", "test_lives.py", "test_gui_methods.py"):
+for name in ("test_settings.py", "test_lives.py", "test_gui_methods.py",
+             "test_recording_core.py"):
     result = subprocess.run([sys.executable, "-I", str(here / name)])
     print(f"== {name}: {'OK' if result.returncode == 0 else 'FAILED'}")
     failed += result.returncode != 0
