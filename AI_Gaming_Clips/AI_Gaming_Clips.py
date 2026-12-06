@@ -6,6 +6,7 @@ import subprocess
 import ctypes
 import json
 import re
+import shutil
 import urllib.request
 import urllib.error
 from ctypes import wintypes
@@ -28,6 +29,7 @@ from wt_core import (
     make_player_regex, parse_map_info, parse_player_alive, vehicle_key
 )
 import settings_core
+import recording_core
 
 # Program folder = installation folder (ffmpeg, Videos and logs live next to this file).
 # Nick, clan tag and folders are stored in settings.json (window "Настройки программы").
@@ -240,6 +242,11 @@ class AIGamingClips(QMainWindow):
         self.record_process = None
         self.record_log = None
         self.current_video = None
+        self.recording_life = None
+        self.record_started_mono = None
+        self.record_started_wall = None
+        self.recording_auto = False
+        self.game_window_title = ""
         self.hotkey_was_down = False
 
         self.settings, settings_problem = settings_core.load_settings(BASE_DIR)
@@ -426,6 +433,23 @@ class AIGamingClips(QMainWindow):
         self.record_status.setStyleSheet("color: #aaaaaa;")
         self.record_status.setWordWrap(True)
         record_layout.addWidget(self.record_status)
+
+        self.auto_life_record_checkbox = QCheckBox(
+            "Автоматически записывать каждую игровую жизнь (от 15 секунд)"
+        )
+        self.auto_life_record_checkbox.setChecked(True)
+        self.auto_life_record_checkbox.setToolTip(
+            "Запись начинается при LIFE_START и завершается при LIFE_END. "
+            "Короткие жизни не сохраняются."
+        )
+        record_layout.addWidget(self.auto_life_record_checkbox)
+
+        self.audio_record_status = QLabel(
+            "Игровой звук: следующий подэтап. Микрофон не записывается."
+        )
+        self.audio_record_status.setStyleSheet("color: #aaaaaa;")
+        self.audio_record_status.setWordWrap(True)
+        record_layout.addWidget(self.audio_record_status)
 
         record_buttons = QHBoxLayout()
         self.start_button = QPushButton("● НАЧАТЬ ЗАПИСЬ")
@@ -1018,6 +1042,9 @@ class AIGamingClips(QMainWindow):
                 name = f"{army_names.get(life['army'], life['army'])} {life['type']}"
                 if kind == "start":
                     self._life_log(f"LIFE_START n={life['n']} | {name}")
+                    if (hasattr(self, "auto_life_record_checkbox")
+                            and self.auto_life_record_checkbox.isChecked()):
+                        self.start_recording(life=life)
                 else:
                     self._life_log(
                         f"LIFE_END n={life['n']} | {name} | {life['reason']} | "
@@ -1025,6 +1052,7 @@ class AIGamingClips(QMainWindow):
                         f"{'сохранять' if life['kept'] else 'короче 15 с, не сохранять'}"
                         f" | время гибели в бою: {life['death_time']}"
                     )
+                    self.finish_life_recording(life)
             current = self.life_tracker.current
             if current is not None:
                 name = f"{army_names.get(current['army'], current['army'])} {current['type']}"
@@ -1195,7 +1223,10 @@ class AIGamingClips(QMainWindow):
             point = wintypes.POINT(0, 0)
             if not self.user32.ClientToScreen(hwnd, ctypes.byref(point)):
                 return True
-            found.append((width * height, point.x, point.y, width, height))
+            title_buf = ctypes.create_unicode_buffer(512)
+            self.user32.GetWindowTextW(hwnd, title_buf, len(title_buf))
+            found.append((width * height, point.x, point.y, width, height,
+                          title_buf.value))
             return True
 
         self.user32.EnumWindows.argtypes = [enum_proc_type, wintypes.LPARAM]
@@ -1204,7 +1235,8 @@ class AIGamingClips(QMainWindow):
             return None
 
         found.sort(reverse=True)
-        _, left, top, width, height = found[0]
+        _, left, top, width, height, title = found[0]
+        self.game_window_title = title.strip()
         # Virtual screen = all monitors together.
         bounds = (
             self.user32.GetSystemMetrics(76), self.user32.GetSystemMetrics(77),
@@ -1214,116 +1246,191 @@ class AIGamingClips(QMainWindow):
             bounds = None
         return compute_capture_region(left, top, width, height, bounds)
 
-    def start_recording(self):
+    def start_recording(self, life=None):
+        """Start a manual recording or an automatic recording for one life."""
+        automatic = life is not None
         if self.record_process is not None:
-            QMessageBox.warning(
-                self, "Запись", "Запись уже выполняется."
-            )
-            return
+            if automatic:
+                self._life_log(
+                    f"AUTO_RECORD_SKIP n={life.get('n')} | уже идёт другая запись"
+                )
+                self.record_status.setText(
+                    "Автозапись пропущена: уже выполняется другая запись."
+                )
+                self.record_status.setStyleSheet("color: #ffb454;")
+            else:
+                QMessageBox.warning(self, "Запись", "Запись уже выполняется.")
+            return False
 
         if not FFMPEG_PATH.exists():
-            QMessageBox.critical(
-                self,
-                "FFmpeg не найден",
-                f"Не найден файл:\n{FFMPEG_PATH}"
-            )
-            return
+            message = f"Не найден FFmpeg:\n{FFMPEG_PATH}"
+            if automatic:
+                self.record_status.setText("Автозапись: FFmpeg не найден.")
+                self.record_status.setStyleSheet("color: #ff626b;")
+                self._life_log(f"AUTO_RECORD_ERROR n={life.get('n')} | FFmpeg не найден")
+            else:
+                QMessageBox.critical(self, "FFmpeg не найден", message)
+            return False
 
         try:
             self.video_folder.mkdir(parents=True, exist_ok=True)
+            free_bytes, disk_state = recording_core.disk_space_status(self.video_folder)
         except OSError as error:
-            QMessageBox.critical(
-                self, "Папка записей",
-                f"Папка недоступна:\n{self.video_folder}\n{error}"
-            )
-            return
+            message = f"Папка записей недоступна:\n{self.video_folder}\n{error}"
+            if automatic:
+                self.record_status.setText("Автозапись: папка недоступна.")
+                self.record_status.setStyleSheet("color: #ff626b;")
+                self._life_log(f"AUTO_RECORD_ERROR n={life.get('n')} | {error}")
+            else:
+                QMessageBox.critical(self, "Папка записей", message)
+            return False
 
-        region = self.find_game_capture_region()
-        if region is None:
-            answer = QMessageBox.question(
-                self,
-                "Окно игры не найдено",
-                "Не удалось определить окно War Thunder (игра не запущена, "
-                "окно свёрнуто или слишком маленькое).\n\n"
-                "Записать весь экран? В видео могут попасть сторонние окна "
-                "и уведомления.",
-                QMessageBox.Yes | QMessageBox.No,
-                QMessageBox.No
+        if disk_state == "blocked":
+            message = (
+                "Запись заблокирована: свободно "
+                f"{recording_core.format_gib(free_bytes)}. "
+                "Для начала записи требуется не менее 10 ГБ."
+            )
+            if automatic:
+                self.record_status.setText(message)
+                self.record_status.setStyleSheet("color: #ff626b;")
+                self._life_log(f"AUTO_RECORD_BLOCKED n={life.get('n')} | {message}")
+            else:
+                QMessageBox.warning(self, "Недостаточно места", message)
+            return False
+
+        if disk_state == "warning" and not automatic:
+            answer = QMessageBox.warning(
+                self, "Мало места на диске",
+                f"Свободно {recording_core.format_gib(free_bytes)}. "
+                "При остатке менее 10 ГБ запись будет заблокирована.\n\nПродолжить?",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No
             )
             if answer != QMessageBox.Yes:
-                return
+                return False
+
+        region = self.find_game_capture_region()
+        title = self.game_window_title.strip()
+        if not title and region is None:
+            message = (
+                "Окно War Thunder не найдено. Автоматическая запись не будет "
+                "переключаться на весь рабочий стол."
+                if automatic else
+                "Не удалось определить окно War Thunder. Записать весь экран?"
+            )
+            if automatic:
+                self.record_status.setText(message)
+                self.record_status.setStyleSheet("color: #ffb454;")
+                self._life_log(f"AUTO_RECORD_SKIP n={life.get('n')} | окно игры не найдено")
+                return False
+            answer = QMessageBox.question(
+                self, "Окно игры не найдено", message,
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+            )
+            if answer != QMessageBox.Yes:
+                return False
 
         timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+        if automatic:
+            life_name = (
+                f"Life_{int(life.get('n', 0)):02d}_"
+                f"{recording_core.safe_filename(life.get('army'))}_"
+                f"{recording_core.safe_filename(life.get('type'))}"
+            )
+            video_name = f"{life_name}_{timestamp}.mp4"
+        else:
+            video_name = f"Gaming_Clips_{timestamp}.mp4"
 
-        self.current_video = (
-            self.video_folder / f"Gaming_Clips_{timestamp}.mp4"
-        )
-
+        self.current_video = self.video_folder / video_name
         log_path = self.video_folder / f"record_{timestamp}.log"
 
-        command = [
-            str(FFMPEG_PATH),
-            "-hide_banner",
-            "-y",
-            "-f", "gdigrab",
-            "-framerate", "30",
-        ]
-        if region is not None:
-            region_x, region_y, region_w, region_h = region
-            command += [
-                "-offset_x", str(region_x),
-                "-offset_y", str(region_y),
-                "-video_size", f"{region_w}x{region_h}",
-            ]
-            capture_text = (
-                f"окно игры {region_w}x{region_h}, x={region_x}, y={region_y}"
-            )
-        else:
-            capture_text = "весь экран (по разрешению пользователя)"
-        command += [
-            "-i", "desktop",
-            "-c:v", "h264_nvenc",
-            "-preset", "p4",
-            "-pix_fmt", "yuv420p",
-            "-b:v", "12M",
-            "-movflags", "+faststart",
-            str(self.current_video)
-        ]
-
         try:
-            self.record_log = open(
-                log_path, "w", encoding="utf-8"
+            command = recording_core.build_video_command(
+                FFMPEG_PATH, self.current_video,
+                window_title=title or None,
+                region=region if not title else None
             )
-            self.record_log.write(f"# capture: {capture_text}\n")
-            self.record_log.flush()
+            capture_text = (
+                f"окно War Thunder по заголовку: {title}"
+                if title else
+                f"область окна {region[2]}x{region[3]}, x={region[0]}, y={region[1]}"
+            )
+            with open(log_path, "w", encoding="utf-8") as log:
+                log.write(f"# capture: {capture_text}\n")
+                log.write("# audio: disabled in stage 5A; microphone is never captured\n")
+                log.write(f"# disk_free_gib: {free_bytes / recording_core.GIB:.2f}\n")
+                log.flush()
+                self.record_log = log
+                self.record_process = subprocess.Popen(
+                    command,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.DEVNULL,
+                    stderr=log,
+                    creationflags=subprocess.CREATE_NO_WINDOW
+                )
+                # Keep the log handle open while FFmpeg is running.
+                self.record_log = open(log_path, "a", encoding="utf-8")
 
-            self.record_process = subprocess.Popen(
-                command,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.DEVNULL,
-                stderr=self.record_log,
-                creationflags=subprocess.CREATE_NO_WINDOW
-            )
+            self.recording_auto = automatic
+            self.recording_life = dict(life) if automatic else None
+            self.record_started_mono = time.monotonic()
+            self.record_started_wall = datetime.now().isoformat(timespec="milliseconds")
 
             self.start_button.setEnabled(False)
             self.stop_button.setEnabled(True)
-
-            self.record_status.setText(
-                f"Идёт запись: {self.current_video.name}"
-                f"\nЗахват: {capture_text}"
-                "\nОстановка: Ctrl + Alt + S"
+            disk_note = (
+                f"\nПредупреждение: свободно {recording_core.format_gib(free_bytes)}."
+                if disk_state == "warning" else ""
             )
-
+            mode_text = f"\nЖизнь №{life.get('n')}" if automatic else ""
+            self.record_status.setText(
+                f"Идёт запись: {self.current_video.name}{mode_text}"
+                f"\nЗахват: {capture_text}"
+                f"\nОстановка: Ctrl + Alt + S{disk_note}"
+            )
             self.record_status.setStyleSheet("color: #ff626b;")
+            if automatic:
+                self._life_log(
+                    f"AUTO_RECORD_START n={life.get('n')} | "
+                    f"mono={self.record_started_mono:.3f} | {self.current_video.name}"
+                )
             self.showMinimized()
+            return True
 
         except Exception as error:
+            process = self.record_process
+            self.record_process = None
+            if process is not None:
+                try:
+                    process.kill()
+                    process.wait(timeout=5)
+                except Exception:
+                    pass
             if self.record_log:
                 self.record_log.close()
                 self.record_log = None
+            self.recording_life = None
+            self.recording_auto = False
+            message = f"Не удалось запустить запись: {error}"
+            self.record_status.setText(message)
+            self.record_status.setStyleSheet("color: #ff626b;")
+            if automatic:
+                self._life_log(f"AUTO_RECORD_ERROR n={life.get('n')} | {error}")
+            else:
+                QMessageBox.critical(self, "Ошибка записи", str(error))
+            return False
 
-            self.record_process = None
-            QMessageBox.critical(self, "Ошибка записи", str(error))
+    def finish_life_recording(self, life):
+        """Stop only the automatic recording belonging to this exact life."""
+        if (self.record_process is None or self.recording_life is None
+                or self.recording_life.get("n") != life.get("n")):
+            return
+        self.recording_life.update(life)
+        self.stop_recording(
+            stop_reason="LIFE_END",
+            discard=not bool(life.get("kept")),
+            show_dialog=False
+        )
 
     def check_hotkey(self):
         if self.record_process is None:
@@ -1343,19 +1450,23 @@ class AIGamingClips(QMainWindow):
         if not pressed:
             self.hotkey_was_down = False
 
-    def stop_recording(self):
+    def stop_recording(self, stop_reason="manual", discard=False,
+                       show_dialog=True):
         if self.record_process is None:
             return
 
         process = self.record_process
+        stopped_mono = time.monotonic()
+        stopped_wall = datetime.now().isoformat(timespec="milliseconds")
+        stop_error = None
 
         try:
             if process.poll() is None:
                 process.stdin.write(b"q\n")
                 process.stdin.flush()
                 process.wait(timeout=15)
-
-        except Exception:
+        except Exception as error:
+            stop_error = str(error)
             try:
                 process.kill()
                 process.wait(timeout=5)
@@ -1363,29 +1474,75 @@ class AIGamingClips(QMainWindow):
                 pass
 
         self.record_process = None
-
         if self.record_log:
-            self.record_log.close()
+            try:
+                self.record_log.close()
+            except OSError:
+                pass
             self.record_log = None
 
         self.start_button.setEnabled(True)
         self.stop_button.setEnabled(False)
 
-        video_name = (
-            self.current_video.name
-            if self.current_video else "видео"
-        )
+        video_path = self.current_video
+        life = self.recording_life
+        was_auto = self.recording_auto
+        metadata_error = None
 
-        self.record_status.setText(
-            f"Запись завершена: {video_name}"
-        )
-        self.record_status.setStyleSheet("color: #55d68b;")
+        if life is not None and video_path is not None:
+            try:
+                sidecar = recording_core.write_life_metadata(
+                    video_path, life, self.record_started_mono, stopped_mono,
+                    self.record_started_wall, stopped_wall, stop_reason
+                )
+                self._life_log(
+                    f"AUTO_RECORD_STOP n={life.get('n')} | "
+                    f"mono={stopped_mono:.3f} | sidecar={sidecar.name}"
+                )
+            except OSError as error:
+                metadata_error = str(error)
 
-        QMessageBox.information(
-            self,
-            "Запись завершена",
-            f"Видео сохранено:\n{self.current_video}"
-        )
+        if discard and video_path is not None:
+            try:
+                if video_path.exists():
+                    video_path.unlink()
+                sidecar = video_path.with_suffix(".json")
+                if sidecar.exists():
+                    sidecar.unlink()
+                self.record_status.setText(
+                    f"Жизнь №{life.get('n') if life else '?'} короче 15 с: "
+                    "видеофайл удалён, не сохранён."
+                )
+                self.record_status.setStyleSheet("color: #aaaaaa;")
+                self._life_log(
+                    f"AUTO_RECORD_DISCARD n={life.get('n') if life else '?'} | "
+                    "жизнь короче 15 с"
+                )
+            except OSError as error:
+                self.record_status.setText(
+                    f"Не удалось удалить короткую запись: {error}"
+                )
+                self.record_status.setStyleSheet("color: #ff626b;")
+        else:
+            status = f"Запись завершена: {video_path.name if video_path else 'видео'}"
+            if stop_error:
+                status += f"\nОшибка остановки FFmpeg: {stop_error}"
+            if metadata_error:
+                status += f"\nНе удалось записать метаданные: {metadata_error}"
+            self.record_status.setText(status)
+            self.record_status.setStyleSheet(
+                "color: #55d68b;" if not stop_error else "color: #ffb454;"
+            )
+            if show_dialog and not was_auto:
+                QMessageBox.information(
+                    self, "Запись завершена",
+                    f"Видео сохранено:\n{video_path}"
+                )
+
+        self.recording_life = None
+        self.recording_auto = False
+        self.record_started_mono = None
+        self.record_started_wall = None
 
     def check_recording(self):
         if self.record_process is not None:
@@ -1400,9 +1557,18 @@ class AIGamingClips(QMainWindow):
                 self.stop_button.setEnabled(False)
 
                 self.record_status.setText(
-                    "Запись остановлена. Проверьте файл и журнал."
+                    "Запись остановлена неожиданно. Проверьте файл и журнал FFmpeg."
                 )
                 self.record_status.setStyleSheet("color: #ffb454;")
+                if self.recording_life is not None:
+                    self._life_log(
+                        f"AUTO_RECORD_CRASH n={self.recording_life.get('n')} | "
+                        "процесс FFmpeg завершился до LIFE_END"
+                    )
+                self.recording_life = None
+                self.recording_auto = False
+                self.record_started_mono = None
+                self.record_started_wall = None
 
     def open_video_folder(self):
         self.video_folder.mkdir(parents=True, exist_ok=True)
