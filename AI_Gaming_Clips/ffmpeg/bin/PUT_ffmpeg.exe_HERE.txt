@@ -1,0 +1,2 @@
+Put ffmpeg.exe into this folder (ffmpeg\bin\ffmpeg.exe).
+Do not rename it. The program records the screen through it.

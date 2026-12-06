@@ -1,0 +1,41 @@
+2026-12-05 21:31:16 | EPISODE=b1:damage:1 | damage | id=1 | Награда | spectacle=20/100 | role=unknown | reasons=база 20 | Игрок (M42) получил "Несокрушимый"
+2026-12-05 21:31:16 | EPISODE=b1:damage:6 | damage | id=6 | Уничтожение | spectacle=45/100 | role=target | reasons=база 45; игрок стал целью | Gunner__________ (▀T 34 747 (r)) уничтожил Игрок (M42)
+2026-12-05 21:31:16 | EPISODE=b1:damage:40 | damage | id=40 | Уничтожение | spectacle=45/100 | role=target | reasons=база 45; игрок стал целью | =DUKAT= V1rox#1 (AB 43) уничтожил Игрок (Sd.Kfz.222)
+2026-12-05 21:31:16 | EPISODE=b1:damage:101 | damage | id=101 | Уничтожение | spectacle=45/100 | role=target | reasons=база 45; игрок стал целью | ⋇Farid_1986_kill (Ta-Se) сбил Игрок (Hs 129 B)
+2026-12-05 21:31:16 | LIFE_START n=1 | самолёт hs-129b-3
+2026-12-05 21:31:50 | LIFE_END n=1 | самолёт hs-129b-3 | смена техники | 34 с | сохранять | время гибели в бою: None
+2026-12-05 21:31:50 | LIFE_START n=2 | танк tankModels/germ_sdkfz_222
+2026-12-05 21:33:08 | EPISODE=b1:damage:107 | damage | id=107 | Уничтожение | spectacle=85/100 | role=actor | reasons=база 85; игрок атаковал | Игрок (Sd.Kfz.222) уничтожил -DIVNE- molodoy_moron (M22)
+2026-12-05 21:33:09 | EPISODE=b1:damage:108 | damage | id=108 | Событие | spectacle=10/100 | role=unknown | reasons=база 10 | Игрок (Sd.Kfz.222) ударил первым!
+2026-12-05 21:33:18 | EPISODE=b1:damage:109 | damage | id=109 | Уничтожение | spectacle=90/100 | role=actor | reasons=база 85; серия уничтожений +5; игрок атаковал | Игрок (Sd.Kfz.222) уничтожил ┾SHDE┿ MovinLikeDracula (M22)
+2026-12-05 21:33:19 | EPISODE=b1:damage:110 | damage | id=110 | Награда | spectacle=20/100 | role=unknown | reasons=база 20 | Игрок (Sd.Kfz.222) получил "Спасатель танков: x1"
+2026-12-05 21:33:19 | EPISODE=b1:damage:111 | damage | id=111 | Награда | spectacle=20/100 | role=unknown | reasons=база 20 | Игрок (Sd.Kfz.222) получил "Прерывание захвата базы: x1!"
+2026-12-05 21:33:19 | EPISODE=b1:damage:112 | damage | id=112 | Награда | spectacle=20/100 | role=unknown | reasons=база 20 | Игрок (Sd.Kfz.222) получил "Двойной удар!"
+2026-12-05 21:33:44 | EPISODE=b1:damage:116 | damage | id=116 | Уничтожение | spectacle=45/100 | role=target | reasons=база 45; игрок стал целью | NoCoK_VoLoDi (Lago I) уничтожил Игрок (Sd.Kfz.222)
+2026-12-05 21:33:52 | LIFE_END n=2 | танк tankModels/germ_sdkfz_222 | гибель | 122 с | сохранять | время гибели в бою: 130
+2026-12-05 21:34:07 | LIFE_START n=3 | самолёт hs-129b-3
+2026-12-05 21:37:09 | EPISODE=b1:damage:162 | damage | id=162 | Уничтожение | spectacle=45/100 | role=target | reasons=база 45; игрок стал целью | ⋇Tiktokboy4961 (M13) сбил Игрок (Hs 129 B)
+2026-12-05 21:37:18 | LIFE_END n=3 | самолёт hs-129b-3 | гибель | 190 с | сохранять | время гибели в бою: 335
+2026-12-05 21:59:51 | LIFE_START n=1 | танк tankModels/germ_sdkfz_222
+2026-12-05 22:01:15 | EPISODE=b1:damage:1 | damage | id=1 | Уничтожение | spectacle=45/100 | role=target | reasons=база 45; игрок стал целью | pOnch1k (БТ-5) уничтожил Игрок (Sd.Kfz.222)
+2026-12-05 22:01:23 | LIFE_END n=1 | танк tankModels/germ_sdkfz_222 | гибель | 92 с | сохранять | время гибели в бою: 98
+2026-12-05 22:01:24 | EPISODE=b1:damage:3 | damage | id=3 | Награда | spectacle=20/100 | role=unknown | reasons=база 20 | Игрок (Sd.Kfz.222) получил "Несокрушимый"
+2026-12-05 22:01:51 | LIFE_START n=2 | самолёт he51a1
+2026-12-05 22:01:55 | LIFE_END n=2 | самолёт he51a1 | смена техники | 4 с | короче 15 с, не сохранять | время гибели в бою: None
+2026-12-05 22:01:55 | LIFE_START n=3 | танк tankModels/germ_sdkfz_222
+2026-12-05 22:01:57 | LIFE_END n=3 | танк tankModels/germ_sdkfz_222 | смена техники | 2 с | короче 15 с, не сохранять | время гибели в бою: None
+2026-12-05 22:01:57 | LIFE_START n=4 | самолёт f6f-3
+2026-12-05 22:02:13 | LIFE_END n=4 | самолёт f6f-3 | новый бой | 16 с | сохранять | время гибели в бою: None
+2026-12-05 22:02:19 | LIFE_START n=5 | танк tankModels/us_m42_duster
+2026-12-05 22:04:27 | EPISODE=b1:damage:21 | damage | id=21 | Уничтожение | spectacle=85/100 | role=actor | reasons=база 85; игрок атаковал | Игрок (M42) уничтожил Devnull (8,8 cm Flak 37 Sfl.)
+2026-12-05 22:04:27 | EPISODE=b1:damage:22 | damage | id=22 | Награда | spectacle=20/100 | role=unknown | reasons=база 20 | Игрок (M42) получил "Спасатель танков: x1"
+2026-12-05 22:04:42 | EPISODE=b1:damage:32 | damage | id=32 | Поджог | spectacle=55/100 | role=target | reasons=база 55; игрок стал целью | Klad13 (StuG III G) поджёг Игрок (M42)
+2026-12-05 22:04:47 | EPISODE=b1:damage:32 | damage | id=36 | Уничтожение | spectacle=49/100 | role=target | reasons=база 45; развитие эпизода +4; игрок стал целью | Klad13 (StuG III G) уничтожил Игрок (M42)
+2026-12-05 22:04:56 | LIFE_END n=5 | танк tankModels/us_m42_duster | гибель | 156 с | сохранять | время гибели в бою: 159
+2026-12-05 22:04:59 | LIFE_START n=6 | самолёт sb2c_4
+2026-12-05 22:05:03 | LIFE_END n=6 | самолёт sb2c_4 | смена техники | 4 с | короче 15 с, не сохранять | время гибели в бою: None
+2026-12-05 22:05:03 | LIFE_START n=7 | самолёт p-61c_1
+2026-12-05 22:05:52 | EPISODE=b1:damage:59 | damage | id=59 | Критическое повреждение | spectacle=45/100 | role=target | reasons=база 45; игрок стал целью | Devnull (Ostwind) нанёс критическое повреждение Игрок (P-61C)
+2026-12-05 22:05:52 | EPISODE=b1:damage:59 | damage | id=60 | Поджог | spectacle=59/100 | role=target | reasons=база 55; развитие эпизода +4; игрок стал целью | Devnull (Ostwind) поджёг Игрок (P-61C)
+2026-12-05 22:05:53 | EPISODE=b1:damage:59 | damage | id=61 | Уничтожение | spectacle=53/100 | role=target | reasons=база 45; развитие эпизода +8; игрок стал целью | Devnull (Ostwind) сбил Игрок (P-61C)
+2026-12-05 22:06:02 | LIFE_END n=7 | самолёт p-61c_1 | гибель | 58 с | сохранять | время гибели в бою: 224
