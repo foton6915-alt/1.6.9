@@ -1,8 +1,11 @@
 import json
 import tempfile
 import unittest
+import sys
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 import recording_core as r
 
 
@@ -19,6 +22,11 @@ class RecordingCoreTests(unittest.TestCase):
         cmd = r.build_video_command("ffmpeg.exe", "out.mp4",
                                     region=(10, 20, 1280, 720))
         self.assertIn("1280x720", cmd)
+        self.assertIn("desktop", cmd)
+
+    def test_command_allows_explicit_manual_desktop_capture(self):
+        cmd = r.build_video_command("ffmpeg.exe", "out.mp4",
+                                    capture_desktop=True)
         self.assertIn("desktop", cmd)
 
     def test_command_rejects_unbounded_capture(self):
