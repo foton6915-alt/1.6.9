@@ -1348,15 +1348,14 @@ class AIGamingClips(QMainWindow):
         try:
             command = recording_core.build_video_command(
                 FFMPEG_PATH, self.current_video,
-                window_title=title or None,
-                region=region if not title and not capture_desktop else None,
+                region=region if not capture_desktop else None,
                 capture_desktop=capture_desktop
             )
             capture_text = (
-                f"окно War Thunder по заголовку: {title}"
-                if title else
-                (f"область окна {region[2]}x{region[3]}, x={region[0]}, y={region[1]}"
-                 if region is not None else "весь экран (пользователь подтвердил вручную)")
+                f"область окна War Thunder {region[2]}x{region[3]}, "
+                f"x={region[0]}, y={region[1]}"
+                if region is not None else
+                "весь экран (пользователь подтвердил вручную)"
             )
             self.record_log = open(log_path, "w", encoding="utf-8")
             self.record_log.write(f"# capture: {capture_text}\n")
