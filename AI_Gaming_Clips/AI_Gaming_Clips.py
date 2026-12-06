@@ -1311,6 +1311,7 @@ class AIGamingClips(QMainWindow):
 
         region = self.find_game_capture_region()
         title = self.game_window_title.strip()
+        capture_desktop = False
         if not title and region is None:
             message = (
                 "Окно War Thunder не найдено. Автоматическая запись не будет "
@@ -1348,28 +1349,27 @@ class AIGamingClips(QMainWindow):
             command = recording_core.build_video_command(
                 FFMPEG_PATH, self.current_video,
                 window_title=title or None,
-                region=region if not title else None
+                region=region if not title and not capture_desktop else None,
+                capture_desktop=capture_desktop
             )
             capture_text = (
                 f"окно War Thunder по заголовку: {title}"
                 if title else
-                f"область окна {region[2]}x{region[3]}, x={region[0]}, y={region[1]}"
+                (f"область окна {region[2]}x{region[3]}, x={region[0]}, y={region[1]}"
+                 if region is not None else "весь экран (пользователь подтвердил вручную)")
             )
-            with open(log_path, "w", encoding="utf-8") as log:
-                log.write(f"# capture: {capture_text}\n")
-                log.write("# audio: disabled in stage 5A; microphone is never captured\n")
-                log.write(f"# disk_free_gib: {free_bytes / recording_core.GIB:.2f}\n")
-                log.flush()
-                self.record_log = log
-                self.record_process = subprocess.Popen(
-                    command,
-                    stdin=subprocess.PIPE,
-                    stdout=subprocess.DEVNULL,
-                    stderr=log,
-                    creationflags=subprocess.CREATE_NO_WINDOW
-                )
-                # Keep the log handle open while FFmpeg is running.
-                self.record_log = open(log_path, "a", encoding="utf-8")
+            self.record_log = open(log_path, "w", encoding="utf-8")
+            self.record_log.write(f"# capture: {capture_text}\n")
+            self.record_log.write("# audio: disabled in stage 5A; microphone is never captured\n")
+            self.record_log.write(f"# disk_free_gib: {free_bytes / recording_core.GIB:.2f}\n")
+            self.record_log.flush()
+            self.record_process = subprocess.Popen(
+                command,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                stderr=self.record_log,
+                creationflags=subprocess.CREATE_NO_WINDOW
+            )
 
             self.recording_auto = automatic
             self.recording_life = dict(life) if automatic else None
