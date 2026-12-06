@@ -34,7 +34,8 @@ def safe_filename(value, fallback="unknown"):
     return value or fallback
 
 
-def build_video_command(ffmpeg_path, output_path, window_title=None, region=None):
+def build_video_command(ffmpeg_path, output_path, window_title=None, region=None,
+                        capture_desktop=False):
     """Build a video-only FFmpeg command.
 
     Prefer gdigrab's window-title capture. If unavailable, use a known client
@@ -49,6 +50,8 @@ def build_video_command(ffmpeg_path, output_path, window_title=None, region=None
         x, y, width, height = region
         command += ["-offset_x", str(int(x)), "-offset_y", str(int(y)),
                     "-video_size", f"{int(width)}x{int(height})", "-i", "desktop"]
+    elif capture_desktop:
+        command += ["-i", "desktop"]
     else:
         raise ValueError("Не задано окно War Thunder или область захвата")
     command += ["-map", "0:v:0", "-an", "-c:v", "h264_nvenc",
