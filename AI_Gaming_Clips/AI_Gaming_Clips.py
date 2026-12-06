@@ -1310,9 +1310,8 @@ class AIGamingClips(QMainWindow):
                 return False
 
         region = self.find_game_capture_region()
-        title = self.game_window_title.strip()
         capture_desktop = False
-        if not title and region is None:
+        if region is None:
             message = (
                 "Окно War Thunder не найдено. Автоматическая запись не будет "
                 "переключаться на весь рабочий стол."
